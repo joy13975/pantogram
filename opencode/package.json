@@ -1,0 +1,6 @@
+{
+  "name": "pantogram-opencode",
+  "private": true,
+  "type": "module",
+  "exports": {".": "./index.mjs"}
+}

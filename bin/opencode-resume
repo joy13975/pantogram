@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+import os
+import re
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+
+def main(args):
+    home = Path.home()
+    binary = home / '.opencode/bin/opencode'
+    resume = [arg for arg in args if arg != '--auto']
+    match resume:
+        case ['-s' | '--session', session]:
+            pass
+        case [option] if option.startswith('--session='):
+            session = option.split('=', 1)[1]
+        case _:
+            session = ''
+    if re.fullmatch(r'ses_[A-Za-z0-9]+', session):
+        data = Path(os.environ.get('XDG_DATA_HOME') or home / '.local/share')
+        database = data / 'opencode/opencode.db'
+        if database.is_file():
+            with closing(sqlite3.connect(database.resolve().as_uri() + '?mode=ro', uri=True, timeout=2)) as db:
+                row = db.execute('select directory from session_v2 where id = ?', (session,)).fetchone()
+            if row and Path(row[0]).is_dir():
+                os.chdir(row[0])
+    os.execv(binary, [str(binary), *args])
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except (OSError, sqlite3.Error) as error:
+        sys.exit(f'opencode-resume: {error}')

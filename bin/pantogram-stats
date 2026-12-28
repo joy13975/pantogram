@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import runpy
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.error
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from auth_watch import expired, login_warning, subscriptions
+from proxy_runtime import (
+    interactive_dashboard,
+    quota_dashboard,
+    quota_window,
+    session_snapshot,
+    terminal_size,
+)
+
+
+def cached_quota_blocks(state, policy, warnings):
+    now = datetime.now(UTC)
+    blocks = []
+    for prefix, threshold in policy['threshold-used-percent'].items():
+        if prefix in warnings:
+            blocks.append(([prefix], prefix + '\n' + warnings[prefix]))
+            continue
+        quota = state.get('quotas', {}).get(prefix, {})
+        windows = quota.get('used_percent', {})
+        if windows is None:
+            windows = {}
+        resets = quota.get('resets_at', {})
+        lines = [prefix]
+        for key, used in windows.items():
+            label = key.replace('five_hour', '5h').replace('seven_day', '7d')
+            lines.append(quota_window(label, used, resets.get(key)))
+        if not windows:
+            lines.append('quota check pending')
+        updated = quota.get('quota_updated_at')
+        if updated and windows:
+            updated = datetime.fromisoformat(updated)
+            age = int((now - updated).total_seconds())
+            lines.append(f'  Quota updated: {updated.astimezone():%b %d %H:%M:%S %Z} ({age // 60}m {age % 60}s ago)')
+        else:
+            lines.append('  Quota updated: unknown' if windows else '  Quota updated: never')
+        if quota.get('error'):
+            lines.append('  Quota check failed: ' + quota['error'])
+            if quota.get('checked_at'):
+                lines.append(f"  Failed check: {datetime.fromisoformat(quota['checked_at']).astimezone():%b %d %H:%M:%S %Z}")
+        recheck = quota.get('next_check')
+        if recheck:
+            seconds = max(0, int((datetime.fromisoformat(recheck) - now).total_seconds()))
+            lines.append(f'  Switch at {threshold:g}%; next background check within {seconds // 60}m {seconds % 60}s')
+        blocks.append(([prefix], '\n'.join(lines)))
+    return blocks
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Show subscription/API channels, quotas and current session assignments.')
+    parser.add_argument('--watch', action='store_true', help='refresh the table every 15 seconds')
+    parser.add_argument('--all', action='store_true', help='include sessions whose processes have exited')
+    parser.add_argument('--include-external', action='store_true', help='include live sessions that bypass Pantogram')
+    parser.add_argument('--full', action='store_true', help='show all rows and full session titles')
+    args = parser.parse_args()
+    home = Path.home()
+    root = home / '.local/share/pantogram'
+    quota = runpy.run_path(str(Path(__file__).resolve().with_name('pantogram-quota')))
+    other_quotas = []
+    last_fetch = None
+    def load(force=False):
+        nonlocal last_fetch, other_quotas
+        policy = json.loads((root / 'routing.json').read_text())
+        if force or last_fetch is None or time.monotonic() - last_fetch > 60:
+            try:
+                other_quotas, failed = quota['fetch_quotas'](root, skip_claude=True, show_freshness=True, skip_prefixes=policy['threshold-used-percent'])
+            except (quota['QuotaError'], OSError, RuntimeError, sqlite3.Error, ValueError, KeyError, TypeError, subprocess.SubprocessError, urllib.error.URLError) as error:
+                other_quotas = [([], f'Other channels\n  ERROR: {error}')]
+                failed = True
+            last_fetch = None if failed else time.monotonic()
+        else:
+            failed = False
+        state, sessions = session_snapshot(home, root, include_external=args.include_external)
+        incomplete = bool(state.get('session_errors') or state.get('route_error'))
+        warnings = {name: login_warning(auth) for name, (_, auth) in subscriptions(root).items()
+                    if name in policy['threshold-used-percent'] and not auth.get('disabled') and expired(auth)}
+        return [*cached_quota_blocks(state, policy, warnings), *other_quotas], state, sessions, failed or incomplete or bool(warnings)
+
+    if interactive_dashboard(args.full):
+        from quota_tui import run_dashboard
+
+        return run_dashboard(load, interval=15 if args.watch else 0, include_history=args.all,
+                             include_external=args.include_external)
+    while True:
+        blocks, state, sessions, failed = load()
+        if args.watch and sys.stdout.isatty():
+            print('\033[2J\033[H', end='')
+        print(quota_dashboard(blocks, state, sessions, include_history=args.all, include_external=args.include_external,
+                              size=terminal_size(args.full)))
+        if not args.watch:
+            return int(failed)
+        time.sleep(15)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(0)
+    except (OSError, RuntimeError, sqlite3.Error, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(f'pantogram-stats: {error}')

@@ -1,0 +1,7 @@
+{
+  "chrome-profiles": {
+    "claude-sub-a": "Default",
+    "claude-sub-b": "Profile 1",
+    "openai-sub": "Default"
+  }
+}

@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import sqlite3
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import requesty_budget
+from auth_watch import expired, login_warning
+from proxy_runtime import (
+    interactive_dashboard,
+    quota_dashboard,
+    quota_window,
+    session_snapshot,
+    terminal_size,
+)
+
+
+class QuotaError(Exception):
+    pass
+
+
+def subscription(auth, credential, call, version):
+    headers = {'Authorization': 'Bearer $TOKEN$', 'Accept': 'application/json', 'Content-Type': 'application/json'}
+    if auth['type'] == 'claude':
+        url = 'https://api.anthropic.com/api/oauth/usage'
+        headers.update({'anthropic-beta': 'oauth-2025-04-20', 'User-Agent': f'claude-cli/{version} (external, cli)'})
+    else:
+        url = 'https://chatgpt.com/backend-api/wham/usage'
+        headers.update({'Chatgpt-Account-Id': auth['account_id'], 'User-Agent': 'codex-tui'})
+    response = call('/requests/api-call', {'auth_index': credential['auth_index'], 'method': 'GET', 'url': url, 'header': headers})
+    if response['status_code'] != 200:
+        raise QuotaError(f"quota endpoint returned HTTP {response['status_code']}")
+    data = json.loads(response['body'])
+    lines = []
+    if auth['type'] == 'claude':
+        for key, window in data.items():
+            if (key == 'five_hour' or key.startswith('seven_day')) and isinstance(window, dict) and window.get('utilization') is not None:
+                label = key.replace('five_hour', '5h').replace('seven_day', '7d').replace('_', ' ')
+                lines.append(quota_window(label, float(window['utilization']), window['resets_at']))
+    else:
+        for window in (data['rate_limit']['primary_window'], data['rate_limit']['secondary_window']):
+            if window is None:
+                continue
+            seconds = window['limit_window_seconds']
+            label = f'{seconds / 86400:g}d' if seconds % 86400 == 0 else f'{seconds / 3600:g}h'
+            lines.append(quota_window(label, float(window['used_percent']), window['reset_at']))
+    if not lines:
+        raise QuotaError('provider did not report any quota windows')
+    return '\n'.join(lines)
+
+
+def requesty(provider, now):
+    try:
+        data = requesty_budget.fetch(provider['keys'][0]['api-key'], now)
+        used = requesty_budget.used_share(data)
+        today, week = requesty_budget.pace(now.date())
+    except requesty_budget.BudgetError as error:
+        raise QuotaError(f'Requesty budget: {error}') from error
+    budget = data['budget']
+    if used is None:
+        amount = f"  Month: ${data['spend']:.2f} spent; no limit"
+    elif budget:
+        amount = f"  Month: ${budget - data['spend']:.2f} left of ${budget:.2f} ({used:.1%} used)"
+    else:
+        amount = '  Month: no spend yet; budget label not reported'
+    return amount + f'\n  Weekday pace (UTC): {today:.1%} by today; {week:.1%} by Friday'
+
+
+def daily_spend(root, prefix, budget):
+    path = root / 'spend.state.json'
+    spent = json.loads(path.read_text()).get(prefix) if path.exists() else None
+    today = datetime.now(ZoneInfo(budget['timezone'])).date().isoformat()
+    used = spent['usd'] if spent and spent['day'] == today else 0
+    return f"{prefix}  ·  ${used:.2f} of ${budget['limit-usd']:.2f} used today ({budget['timezone']})"
+
+
+def fetch_quotas(root, skip_claude=False, show_freshness=False, skip_prefixes=()):
+    startup = subprocess.run([str(Path.home() / '.local/bin/pantogram-claude'), '--version'], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=45)
+    if startup.returncode:
+        raise QuotaError(startup.stderr.strip() or f'launcher exited {startup.returncode}')
+    version = startup.stdout.split()[0]
+    config = json.loads((root / 'proxy.json').read_text())
+    server = config['server']
+    base = f"http://{server['host']}:{server['port']}/v8/management"
+    management_key = (root / 'management.key').read_text().strip()
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def call(path, data=None):
+        body = json.dumps(data).encode() if data is not None else None
+        headers = {'Authorization': 'Bearer ' + management_key, 'Content-Type': 'application/json'}
+        with client.open(urllib.request.Request(base + path, data=body, headers=headers), timeout=20) as response:
+            return json.load(response)
+
+    credentials = call('/credentials')['files']
+    blocks = []
+    failed = False
+    for path in sorted(Path(config['oauth']['auth-dir']).expanduser().glob('*.json')):
+        auth = json.loads(path.read_text())
+        if auth.get('type') not in ('claude', 'codex') or (skip_claude and auth['type'] == 'claude') or auth['prefix'] in skip_prefixes:
+            continue
+        name = auth['prefix']
+        lines = [name]
+        try:
+            matches = [entry for entry in credentials if entry['name'] == path.name and entry['provider'] == auth['type']]
+            if len(matches) != 1:
+                raise QuotaError('expected exactly one matching proxy credential')
+            if matches[0]['disabled']:
+                lines.append('  disabled')
+            elif expired(auth):
+                lines.append(login_warning(auth))
+                failed = True
+            else:
+                lines.append(subscription(auth, matches[0], call, version))
+                if show_freshness:
+                    lines.append(f'  Quota updated: {datetime.now().astimezone():%b %d %H:%M:%S %Z}')
+        except (QuotaError, urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as error:
+            lines.append(f'  ERROR: {error}')
+            if show_freshness:
+                lines.append(f'  Failed check: {datetime.now().astimezone():%b %d %H:%M:%S %Z}; quota unavailable')
+            failed = True
+        blocks.append(([name], '\n'.join(lines)))
+    now = datetime.now(UTC)
+    groups = {}
+    for provider in config['api-keys'].get('openai-compatibility', []):
+        if provider['name'] in ('requesty-api', 'requesty'):
+            groups.setdefault(provider['keys'][0]['api-key'], []).append(provider)
+    for providers in groups.values():
+        provider = providers[0]
+        prefixes = [entry['prefix'] for entry in providers]
+        lines = [' / '.join(prefixes)]
+        try:
+            lines.append(requesty(provider, now))
+            if show_freshness:
+                lines.append(f'  Quota updated: {datetime.now().astimezone():%b %d %H:%M:%S %Z}')
+        except (QuotaError, OSError, ValueError, KeyError, TypeError) as error:
+            lines.append(f'  ERROR: {error}')
+            if show_freshness:
+                lines.append(f'  Failed check: {datetime.now().astimezone():%b %d %H:%M:%S %Z}; quota unavailable')
+            failed = True
+        blocks.append((prefixes, '\n'.join(lines)))
+    reported = {prefix for prefixes, _ in blocks for prefix in prefixes}
+    native = {group['prefix'] for kind in ('claude', 'codex') for group in config['api-keys'].get(kind, [])}
+    unreported = sorted(native - reported)
+    budgets = json.loads((root / 'routing.json').read_text()).get('daily-budgets', {}) if unreported else {}
+    for prefix in unreported:
+        budget = budgets.get(prefix)
+        blocks.append(([prefix], daily_spend(root, prefix, budget) if budget else f'{prefix}  ·  API balance unavailable'))
+    return blocks, failed
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Show channel quotas and current session assignments.')
+    parser.add_argument('--include-external', action='store_true', help='include live sessions that bypass Pantogram')
+    parser.add_argument('--full', action='store_true', help='show all rows and full session titles')
+    args = parser.parse_args()
+    home = Path.home()
+    root = home / '.local/share/pantogram'
+    def load(_force=False):
+        blocks, failed = fetch_quotas(root)
+        state, live = session_snapshot(home, root, include_external=args.include_external)
+        return blocks, state, live, bool(failed or state.get('session_errors') or state.get('route_error'))
+
+    if interactive_dashboard(args.full):
+        from quota_tui import run_dashboard
+
+        return run_dashboard(load, include_external=args.include_external)
+    blocks, state, live, failed = load()
+    print(quota_dashboard(blocks, state, live, include_external=args.include_external, size=terminal_size(args.full)))
+    return int(failed)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (QuotaError, urllib.error.URLError, OSError, RuntimeError, sqlite3.Error, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(f'pantogram-quota: {error}')

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from proxy_runtime import claude_settings_path, connect
+
+root = Path.home() / ".local/share/pantogram"
+private = root / "bin"
+settings = json.loads(claude_settings_path().read_text())
+native = shutil.which("claude-original")
+if native is None:
+    sys.exit("pantogram: claude-original is not on PATH")
+native = str(Path(native).resolve())
+if Path(native) == Path(__file__).resolve():
+    sys.exit("pantogram: claude-original resolves to the launcher")
+
+default_model = settings["env"]["ANTHROPIC_DEFAULT_MODEL"]
+initial_model = settings.get("model", default_model)
+for index, argument in enumerate(sys.argv[1:], 1):
+    if argument == "--model" and index + 1 < len(sys.argv):
+        initial_model = sys.argv[index + 1]
+    elif argument.startswith("--model="):
+        initial_model = argument.split("=", 1)[1]
+if initial_model.lower().removesuffix("[1m]") in {"opus", "sonnet", "haiku", "fable", "opusplan", "default"} or initial_model.startswith("pantogram-helper/"):
+    initial_model = default_model
+
+try:
+    connection = connect(root, required_model=initial_model)
+except RuntimeError as error:
+    sys.exit(f"pantogram: {error}")
+
+headers = [
+    line for line in os.environ.get("ANTHROPIC_CUSTOM_HEADERS", "").splitlines()
+    if not line.lower().startswith(("x-pantogram-initial-model:", "x-pantogram-parent-session-id:"))
+]
+headers.append("X-Pantogram-Initial-Model: " + initial_model)
+if parent := os.environ.get("CLAUDE_CODE_SESSION_ID"):
+    headers.append("X-Pantogram-Parent-Session-Id: " + parent)
+# Exported too, so a child started with an isolated config or without user settings keeps this profile.
+os.environ.update(settings["env"])
+os.environ.update(
+    ANTHROPIC_CUSTOM_HEADERS="\n".join(headers),
+    ANTHROPIC_API_KEY=connection["key"],
+    PATH=os.pathsep.join([str(private), *(d for d in os.environ["PATH"].split(os.pathsep) if Path(d) != private)]),
+)
+invoked = Path(os.path.abspath(sys.argv[0]))
+if invoked.parent != private:
+    os.environ["CMUX_CUSTOM_CLAUDE_PATH"] = str(invoked)
+# ANTHROPIC_MODEL, which cmux restore replays, would override the model saved by /model; an auth token variable conflicts with the settings key helper.
+# The cmux wrapper takes this launcher for a shim hop and clears its hop state only when it execs the native client itself; left set, every nested `claude` trips the wrapper's loop guard.
+for name in ("ANTHROPIC_MODEL", "ANTHROPIC_AUTH_TOKEN", "PANTOGRAM_SETTINGS", "PANTOGRAM_CLAUDE_BINARY", "cmux_claude_wrapper_reexec_guard", "cmux_claude_wrapper_reexec_targets", "CMUX_AGENT_RESTORE_LAUNCH", "CMUX_CLAUDE_TEAMS_WRAPPER_LAUNCH"):
+    os.environ.pop(name, None)
+os.execv(native, [native, "--autocompact=auto", *sys.argv[1:]])

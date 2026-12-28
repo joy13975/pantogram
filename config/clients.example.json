@@ -1,0 +1,5 @@
+{
+  "launchd-prefix": "local.pantogram",
+  "model": "openai-sub/gpt-6.2-sol",
+  "thinking": "xhigh"
+}

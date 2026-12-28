@@ -1,0 +1,106 @@
+{
+  "manual-only-prefixes": [
+    "claude-reserve",
+    "openai-reserve",
+    "claude-aws"
+  ],
+  "daily-budgets": {
+    "claude-aws": {
+      "limit-usd": 100,
+      "timezone": "Asia/Tokyo",
+      "usd-per-million-tokens": {
+        "arn:aws:bedrock:ap-northeast-1:000000000000:application-inference-profile/example-opus": {"input": 4.4, "output": 22, "cache-write-5m": 5.5, "cache-write-1h": 8.8, "cache-read": 0.22},
+        "arn:aws:bedrock:ap-northeast-1:000000000000:application-inference-profile/example-sonnet": {"input": 2, "output": 10, "cache-write-5m": 2.5, "cache-write-1h": 4, "cache-read": 0.2},
+        "arn:aws:bedrock:ap-northeast-1:000000000000:application-inference-profile/example-haiku": {"input": 1.1, "output": 5.5, "cache-write-5m": 1.375, "cache-write-1h": 2.2, "cache-read": 0.11}
+      }
+    }
+  },
+  "threshold-used-percent": {
+    "claude-sub-a": 97,
+    "claude-sub-b": 97,
+    "openai-sub": 97
+  },
+  "models": {
+    "claude-sonnet-5-6": {
+      "subscriptions": [
+        "claude-sub-a/claude-sonnet-5-6",
+        "claude-sub-b/claude-sonnet-5-6"
+      ],
+      "fallback": "requesty-api/policy/claude-sonnet-5-6",
+      "subscription-metadata": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000,
+        "thinking": {
+          "dynamic_allowed": true,
+          "levels": ["low", "medium", "high", "xhigh", "max"]
+        },
+        "supportedInputModalities": ["text", "image"],
+        "supportedOutputModalities": ["text"]
+      }
+    },
+    "claude-opus-5-6": {
+      "subscriptions": [
+        "claude-sub-a/claude-opus-5-6",
+        "claude-sub-b/claude-opus-5-6"
+      ],
+      "subscription-metadata": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000,
+        "thinking": {
+          "dynamic_allowed": true,
+          "levels": ["low", "medium", "high", "xhigh", "max"]
+        },
+        "supportedInputModalities": ["text", "image"],
+        "supportedOutputModalities": ["text"]
+      }
+    },
+    "claude-sonnet-5-5": {
+      "subscriptions": [
+        "claude-sub-a/claude-sonnet-5-5",
+        "claude-sub-b/claude-sonnet-5-5"
+      ],
+      "fallback": "requesty-api/claude-sonnet-5-5"
+    },
+    "claude-opus-5-5": {
+      "subscriptions": [
+        "claude-sub-a/claude-opus-5-5",
+        "claude-sub-b/claude-opus-5-5"
+      ],
+      "fallback": "requesty-api/claude-opus-5-5"
+    },
+    "claude-haiku-5-5": {
+      "subscriptions": [
+        "claude-sub-a/claude-haiku-5-5",
+        "claude-sub-b/claude-haiku-5-5"
+      ],
+      "fallback": "requesty-api/policy/claude-haiku-5-5"
+    },
+    "claude-fable-5-2": {
+      "subscriptions": [
+        "claude-sub-a/claude-fable-5-2",
+        "claude-sub-b/claude-fable-5-2"
+      ]
+    },
+    "gpt-6.3-astra": {
+      "subscriptions": [
+        "openai-sub/gpt-6.3-astra"
+      ],
+      "fallback": "requesty-api/policy/gpt-6.3-astra"
+    },
+    "gpt-6.1-terra": {
+      "subscriptions": [
+        "openai-sub/gpt-6.1-terra"
+      ],
+      "fallback": "requesty-api/gpt-6.1-terra"
+    },
+    "gpt-6.2-sol": {
+      "subscriptions": [
+        "openai-sub/gpt-6.2-sol"
+      ],
+      "fallback": "requesty-api/policy/gpt-6.2-sol"
+    },
+    "gemini-4-neon": {
+      "fallback": "requesty-api/policy/gemini-4-neon"
+    }
+  }
+}

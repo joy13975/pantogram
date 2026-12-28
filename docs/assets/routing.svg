@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="242" viewBox="0 0 1000 242" role="img" aria-labelledby="title description">
+<title id="title">Pantogram routes coding agents to your accounts</title>
+<desc id="description">A Claude Code session continues on the second subscription when the first reaches its quota threshold. API fallback is optional. OpenCode, Codex and Pi share the same proxy.</desc>
+<defs>
+  <linearGradient id="route"><stop stop-color="#97efd6"/><stop offset="1" stop-color="#52c6ff"/></linearGradient>
+  <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r=".9" fill="#373d45"/></pattern>
+  <g id="cli" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="-12" y="-10" width="24" height="20" rx="4" stroke-width="1.6"/><path d="m-6 -4 4 4-4 4M1 4h5" stroke-width="2"/></g>
+</defs>
+<rect width="1000" height="242" rx="18" fill="#14171b"/>
+<rect x="222" y="22" width="556" height="198" fill="url(#dots)"/>
+<g fill="none" stroke="#404852" stroke-width="2.2" stroke-linecap="round">
+  <path d="M218 98H240C315 98 302 106 370 106H438M218 144H240C315 144 302 106 370 106M218 190H240C315 190 302 106 370 106"/>
+  <path d="M564 106H613C682 106 665 50 740 50H759" stroke-dasharray="4 6"/>
+  <path d="M564 106H613C682 106 665 192 740 192H759" stroke-dasharray="4 6"/>
+  <path d="M218 52H240C315 52 302 106 370 106H438M564 106H613C682 106 665 121 740 121H759" stroke="url(#route)" stroke-width="3.2"/>
+  <path d="m430 99 9 7-9 7M751 114l9 7-9 7" stroke="#68d8f4" stroke-width="3"/>
+</g>
+<g fill="#14171b" stroke-width="2.7">
+  <circle cx="218" cy="52" r="5" stroke="#9ef3d8"/><circle cx="218" cy="98" r="4" stroke="#57616d"/><circle cx="218" cy="144" r="4" stroke="#57616d"/><circle cx="218" cy="190" r="4" stroke="#57616d"/>
+</g>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="20" font-weight="500" fill="#bdc6d1">
+  <g color="#a3adba"><use href="#cli" x="45" y="52" color="#92efd9"/><use href="#cli" x="45" y="98"/><use href="#cli" x="45" y="144"/><use href="#cli" x="45" y="190"/></g>
+  <text x="72" y="59" fill="#f5faff" font-weight="600">Claude Code</text><text x="72" y="105">OpenCode</text><text x="72" y="151">Codex</text><text x="72" y="197">Pi</text>
+  <rect x="444" y="40" width="112" height="139" fill="#14171b"/>
+  <text x="500" y="186" text-anchor="middle" font-size="25" font-weight="650" letter-spacing="-.6" fill="#f6f8fa" stroke="#14171b" stroke-width="9" paint-order="stroke">Pantogram</text>
+  <text x="816" y="47">Subscription A</text><text x="816" y="118" fill="#f5faff" font-weight="600">Subscription B</text><text x="816" y="189">API fallback</text>
+  <g font-size="16"><text x="816" y="69" fill="#f7b87c">At quota limit</text><text x="816" y="140" fill="#73e2ce">In use</text><text x="816" y="211" fill="#97a4b2">Optional</text></g>
+</g>
+<g stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="788" cy="50" r="11" stroke="#f7b87c"/><path d="M784 46v8m8-8v8" stroke="#f7b87c"/>
+  <circle cx="788" cy="121" r="12" fill="#73e2ce"/><path d="m782 121 4 4 8-9" stroke="#14171b"/>
+  <path d="m782 185-7 7 7 7m12-14 7 7-7 7m-4-16-4 18" stroke="#97a4b2"/>
+</g>
+<svg x="451" y="52" width="98" height="98" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<title>Pantogram · Junction</title>
+<defs><linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="18" y1="14" x2="82" y2="84"><stop stop-color="#b8f9da"/><stop offset=".5" stop-color="#4ce4e5"/><stop offset="1" stop-color="#558bff"/></linearGradient></defs>
+<rect width="100" height="100" fill="#14171b"/>
+<g fill="none" stroke="url(#sky)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M50 51V19M50 51V46C50 30 25 39 25 23M50 46C50 30 75 39 75 23"/><g fill="url(#sky)" stroke="none"><circle cx="25" cy="20" r="6.5"/><circle cx="50" cy="15" r="6.5"/><circle cx="75" cy="20" r="6.5"/></g>
+<path stroke-width="4" d="M13 61h74M25 71h50M39 81h22"/>
+</g>
+</svg>
+
+</svg>

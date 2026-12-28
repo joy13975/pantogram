@@ -1,0 +1,254 @@
+{
+  "config-version": 8,
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8318,
+    "response-compression": {
+      "enabled": false
+    }
+  },
+  "access": {
+    "api-keys": [
+      "${LOCAL_API_KEY}"
+    ]
+  },
+  "oauth": {
+    "auth-dir": "${AUTH_DIR}",
+    "request-scoped-errors": {
+      "codex": [
+        {
+          "status": 507,
+          "match": ["exceeded request buffer limit while retrying upstream"],
+          "action": "stop"
+        }
+      ]
+    },
+    "excluded-models": {
+      "claude": [
+        "claude-haiku-4-5-20251001",
+        "claude-sonnet-4-5-20250929",
+        "claude-sonnet-4-6",
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-opus-5",
+        "claude-sonnet-5",
+        "claude-fable-5",
+        "claude-fable-5-1",
+        "claude-opus-4-5-20251101",
+        "claude-opus-4-1-20250805",
+        "claude-opus-4-20250514",
+        "claude-sonnet-4-20250514",
+        "claude-3-7-sonnet-20250219",
+        "claude-3-5-haiku-20241022"
+      ],
+      "codex": [
+        "gpt-6-astra",
+        "gpt-6.2-astra",
+        "gpt-6.1-sol",
+        "gpt-6-chat-thinking",
+        "gpt-6-sol",
+        "gpt-reserve",
+        "gpt-6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna",
+        "codex-auto-review",
+        "gpt-image-*"
+      ]
+    }
+  },
+  "routing": {
+    "retry": {
+      "request-retry": 0
+    },
+    "force-model-prefix": true,
+    "session-affinity": true
+  },
+  "upstream": {
+    "claude": {
+      "disable-cloaking-model-list": true,
+      "disable-claude-cloak-mode": false,
+      "header-defaults": {
+        "user-agent": "claude-cli/2.1.330 (external, cli)"
+      }
+    }
+  },
+  "api-keys": {
+    "openai-compatibility": [
+      {
+        "name": "requesty-api",
+        "prefix": "requesty-api",
+        "base-url": "https://router.requesty.ai/v1",
+        "models": [
+          {
+            "name": "policy/gpt-6.1-terra",
+            "alias": "gpt-6.1-terra",
+            "max-context-length": 500000
+          },
+          {
+            "name": "policy/gpt-6.3-astra",
+            "max-context-length": 500000
+          },
+          {
+            "name": "policy/gpt-6.2-sol",
+            "max-context-length": 500000
+          },
+          {
+            "name": "glm-5.3-flash",
+            "max-context-length": 1000000
+          },
+          {
+            "name": "policy/gemini-4-neon",
+            "max-context-length": 1048576
+          },
+          {
+            "name": "policy/glm-5.4",
+            "max-context-length": 1000000
+          }
+        ],
+        "keys": [
+          {
+            "api-key": "${REQUESTY_API_KEY}"
+          }
+        ]
+      }
+    ],
+    "claude": [
+      {
+        "prefix": "requesty-api",
+        "base-url": "https://router.requesty.ai",
+        "models": [
+          {
+            "name": "policy/claude-sonnet-5-6",
+            "max-context-length": 1000000,
+            "thinking": {"dynamic-allowed": true, "levels": ["low", "medium", "high", "xhigh", "max"]}
+          },
+          {
+            "name": "claude-opus-5-5",
+            "max-context-length": 1000000
+          },
+          {
+            "name": "claude-sonnet-5-5",
+            "max-context-length": 1000000
+          },
+          {
+            "name": "policy/claude-haiku-5-5",
+            "max-context-length": 1000000
+          }
+        ],
+        "keys": [
+          {
+            "api-key": "${REQUESTY_API_KEY}"
+          }
+        ]
+      },
+      {
+        "prefix": "claude-aws",
+        "base-url": "https://bedrock-runtime.ap-northeast-1.amazonaws.com/anthropic",
+        "models": [
+          {
+            "name": "arn:aws:bedrock:ap-northeast-1:000000000000:application-inference-profile/example-opus",
+            "alias": "claude-opus-5-5",
+            "max-context-length": 1000000,
+            "thinking": {"dynamic-allowed": true, "levels": ["low", "medium", "high", "xhigh", "max"]}
+          },
+          {
+            "name": "arn:aws:bedrock:ap-northeast-1:000000000000:application-inference-profile/example-sonnet",
+            "alias": "claude-sonnet-5",
+            "max-context-length": 1000000,
+            "thinking": {"dynamic-allowed": true, "levels": ["low", "medium", "high", "xhigh", "max"]}
+          },
+          {
+            "name": "arn:aws:bedrock:ap-northeast-1:000000000000:application-inference-profile/example-haiku",
+            "alias": "claude-haiku-4-5",
+            "max-context-length": 200000
+          }
+        ],
+        "keys": [
+          {
+            "api-key": {
+              "keychain-service": "pantogram-bedrock"
+            }
+          }
+        ]
+      },
+      {
+        "prefix": "claude-reserve",
+        "base-url": "https://api.anthropic.com",
+        "models": [
+          {
+            "name": "claude-sonnet-5-6",
+            "max-context-length": 1000000,
+            "thinking": {"dynamic-allowed": true, "levels": ["low", "medium", "high", "xhigh", "max"]}
+          },
+          {
+            "name": "claude-opus-5-6",
+            "max-context-length": 1000000,
+            "thinking": {"dynamic-allowed": true, "levels": ["low", "medium", "high", "xhigh", "max"]}
+          },
+          {
+            "name": "claude-fable-5-2",
+            "max-context-length": 1000000
+          },
+          {
+            "name": "claude-opus-5-5",
+            "max-context-length": 1000000
+          },
+          {
+            "name": "claude-sonnet-5-5",
+            "max-context-length": 1000000
+          },
+          {
+            "name": "claude-haiku-5-5",
+            "max-context-length": 1000000
+          }
+        ],
+        "keys": [
+          {
+            "api-key": {
+              "keychain-service": "pantogram-anthropic"
+            }
+          }
+        ]
+      }
+    ],
+    "codex": [
+      {
+        "prefix": "openai-reserve",
+        "base-url": "https://api.openai.com/v1",
+        "models": [
+          {
+            "name": "gpt-6.2-sol",
+            "max-context-length": 500000
+          },
+          {
+            "name": "gpt-6.1-terra",
+            "max-context-length": 500000
+          },
+          {
+            "name": "gpt-6-luna",
+            "max-context-length": 500000
+          },
+          {
+            "name": "gpt-6.3-astra",
+            "max-context-length": 500000
+          }
+        ],
+        "keys": [
+          {
+            "api-key": {
+              "keychain-service": "pantogram-openai"
+            },
+            "disable-codex-cloaking": true
+          }
+        ]
+      }
+    ]
+  },
+  "management": {
+    "allow-remote": false,
+    "secret-key": "${MANAGEMENT_SECRET_HASH}",
+    "disable-control-panel": true
+  }
+}
