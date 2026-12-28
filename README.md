@@ -13,3 +13,5 @@ Pantogram is a local model router for macOS. Pin a session to one account or let
 > Follow [Add an account](docs/INSTALL.md#add-an-account) for my **[Claude subscription, ChatGPT subscription, or API provider]**. Name it **[channel]**. Let me handle sign-in or enter the key locally. Verify the route without sending a prompt.
 
 Use `pantogram-stats --watch` to see quotas and active sessions. [How automatic routing works](docs/auto-fallback.md)
+
+[MIT License](LICENSE)
