@@ -40,3 +40,5 @@ __pycache__/
 /.papercuts.jsonl
 *.sw?
 *~
+
+/.truman/
