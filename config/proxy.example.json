@@ -80,6 +80,13 @@
         "name": "requesty-api",
         "prefix": "requesty-api",
         "base-url": "https://router.requesty.ai/v1",
+        "request-scoped-errors": [
+          {
+            "status": 403,
+            "match-regexr": ["\"origin\"\\s*:\\s*\"provider\""],
+            "action": "stop"
+          }
+        ],
         "models": [
           {
             "name": "policy/gpt-6.1-terra",
@@ -118,6 +125,13 @@
       {
         "prefix": "requesty-api",
         "base-url": "https://router.requesty.ai",
+        "request-scoped-errors": [
+          {
+            "status": 403,
+            "match-regexr": ["\"origin\"\\s*:\\s*\"provider\""],
+            "action": "stop"
+          }
+        ],
         "models": [
           {
             "name": "policy/claude-sonnet-5-6",
