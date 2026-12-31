@@ -74,14 +74,20 @@ func (w *responseAudit) Write(data []byte) (int, error) {
 	w.pending = append(w.pending, data...)
 	if strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") {
 		for {
-			end := bytes.Index(w.pending, []byte("\n\n"))
+			end, width := bytes.Index(w.pending, []byte("\n\n")), 2
+			if crlf := bytes.Index(w.pending, []byte("\r\n\r\n")); crlf >= 0 && (end < 0 || crlf < end) {
+				end, width = crlf, 4
+			}
 			if end < 0 {
 				break
 			}
-			frame := w.pending[:end+2]
+			frame := w.pending[:end+width]
 			for _, line := range bytes.Split(frame, []byte("\n")) {
 				if bytes.HasPrefix(line, []byte("data:")) {
-					w.observe(bytes.TrimSpace(line[5:]))
+					data := bytes.TrimSpace(line[5:])
+					if clean := w.observe(data); len(clean) != len(data) {
+						frame = bytes.Replace(frame, data, clean, 1)
+					}
 				}
 			}
 			if w.empty() && w.problem == "" {
@@ -94,7 +100,7 @@ func (w *responseAudit) Write(data []byte) (int, error) {
 				w.problem = "downstream_write_error"
 				return 0, err
 			}
-			w.pending = w.pending[end+2:]
+			w.pending = w.pending[end+width:]
 			if w.rejected {
 				w.pending = nil
 				break
@@ -104,7 +110,7 @@ func (w *responseAudit) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-func (w *responseAudit) observe(data []byte) {
+func (w *responseAudit) observe(data []byte) []byte {
 	value := gjson.ParseBytes(data)
 	for _, path := range []string{"message.id", "response.id", "id", "request_id", "error.request_id"} {
 		if id := value.Get(path).String(); id != "" {
@@ -154,6 +160,10 @@ func (w *responseAudit) observe(data []byte) {
 	if value.Get("stop_reason").Exists() || value.Get("status").String() == "completed" {
 		w.stop, w.ended = value.Get("stop_reason").String(), true
 	}
+	if !w.responses && w.status >= 200 && w.status < 300 {
+		return normalizeClaudeBlocks(data, value)
+	}
+	return data
 }
 
 // A token-limit stop is a truthful reply even before any content: the caller set the limit.
@@ -178,7 +188,10 @@ func (w *responseAudit) finish() {
 			w.problem = "stream_closed_without_terminal"
 		}
 	} else {
-		w.observe(w.pending)
+		if clean := w.observe(w.pending); len(clean) != len(w.pending) {
+			w.Header().Del("Content-Length")
+			w.pending = clean
+		}
 		if w.status >= 200 && w.status < 300 && w.empty() {
 			w.problem, w.status = "empty_response", 502
 			w.Header().Del("Content-Length")

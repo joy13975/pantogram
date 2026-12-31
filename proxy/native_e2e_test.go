@@ -434,8 +434,19 @@ export default createExtension(async () => ({
 				code := fmt.Sprintf("const models = await tools.opencode.models({provider: 'auto-fallback'}); if (!JSON.stringify(models).includes('%s')) throw Error('Catalog missing'); return 'REVERT_TOOL_OK';", logical)
 				return nativeStream(map[string]any{"type": "tool_use", "id": "tool_wait", "name": "execute", "input": map[string]string{"code": code}}, "tool_use")
 			}
-			return nativeStream(map[string]any{"type": "tool_use", "id": "tool_wait", "name": toolName, "input": toolInput("printf REVERT_TOOL_OK", "Check tool continuation after quota recovery")}, "tool_use")
+			tool := map[string]any{"type": "tool_use", "id": "tool_wait", "name": toolName, "input": toolInput("printf REVERT_TOOL_OK", "Check tool continuation after quota recovery")}
+			if !codex {
+				tool["index"], tool["text"], tool["thinking"], tool["citations"] = 0, "", "", nil
+			}
+			return nativeStream(tool, "tool_use")
 		default:
+			for _, message := range gjson.GetBytes(request, "messages").Array() {
+				for _, block := range message.Get("content").Array() {
+					if block.Get("type").String() == "tool_use" && block.Get("index").Exists() {
+						t.Errorf("subscription rejected tool_use.index: Extra inputs are not permitted")
+					}
+				}
+			}
 			if !successfulToolResult(request, "REVERT_TOOL_OK") {
 				t.Errorf("second Bash result missing or failed: %s", request)
 			}

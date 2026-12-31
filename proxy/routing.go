@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	cliproxysession "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
+	"github.com/tidwall/gjson"
 )
 
 const helperPrefix = "pantogram-helper/"
@@ -274,15 +275,26 @@ func (r *helperRouter) middleware(c *gin.Context) {
 	if json.Unmarshal(payload["model"], &model) != nil {
 		return
 	}
+	changed := false
+	if messages := payload["messages"]; c.Request.URL.Path != "/v1/responses" && len(messages) > 0 {
+		clean := normalizeClaudeBlocks(messages, gjson.ParseBytes(messages))
+		if len(clean) != len(messages) {
+			payload["messages"] = clean
+			changed = true
+		}
+	}
 	if canonical := canonicalRequestyModel(model); model != canonical {
 		model = canonical
 		payload["model"], _ = json.Marshal(model)
+		c.Header("X-Pantogram-Routed-Model", model)
+		changed = true
+	}
+	if changed {
 		body, err = json.Marshal(payload)
 		if err != nil {
 			panic(err)
 		}
 		replaceRequestBody(c, body)
-		c.Header("X-Pantogram-Routed-Model", model)
 	}
 	originalModel := model
 	var tools []struct {
