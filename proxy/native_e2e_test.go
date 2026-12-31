@@ -278,8 +278,7 @@ export default createExtension(async () => ({
 	}
 
 	if !opencode && !codex {
-		for _, stream := range []bool{false, true} {
-			body := fmt.Sprintf(`{"model":"requesty-api/claude-sonnet-5-5","max_tokens":12,"stream":%t,"system":[{"type":"text","text":"Pantogram cache write regression","cache_control":{"type":"ephemeral","ttl":"1h"}}],"messages":[{"role":"user","content":"Reply OK"}]}`, stream)
+		post := func(body string) (*http.Response, []byte, error) {
 			probe, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/messages", port), strings.NewReader(body))
 			probe.Header.Set("Authorization", "Bearer fixture-local")
 			probe.Header.Set("Content-Type", "application/json")
@@ -290,6 +289,10 @@ export default createExtension(async () => ({
 			}
 			result, err := io.ReadAll(response.Body)
 			response.Body.Close()
+			return response, result, err
+		}
+		for _, stream := range []bool{false, true} {
+			response, result, err := post(fmt.Sprintf(`{"model":"requesty-api/claude-sonnet-5-5","max_tokens":12,"stream":%t,"system":[{"type":"text","text":"Pantogram cache write regression","cache_control":{"type":"ephemeral","ttl":"1h"}}],"messages":[{"role":"user","content":"Reply OK"}]}`, stream))
 			if err != nil || response.StatusCode != 200 || !bytes.Contains(result, []byte(`"cache_creation_input_tokens":4096`)) {
 				t.Fatalf("cache write was lost (stream=%t): %d %s %v", stream, response.StatusCode, result, err)
 			}
@@ -299,17 +302,7 @@ export default createExtension(async () => ({
 				marker string
 				status int
 			}{{"REJECT", 403}, {"ACCEPT", 200}} {
-				body := fmt.Sprintf(`{"model":%q,"max_tokens":12,"messages":[{"role":"user","content":"Requesty provider rejection %s"}]}`, model, attempt.marker)
-				probe, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/messages", port), strings.NewReader(body))
-				probe.Header.Set("Authorization", "Bearer fixture-local")
-				probe.Header.Set("Content-Type", "application/json")
-				probe.Header.Set("Anthropic-Version", "2023-06-01")
-				response, err := http.DefaultClient.Do(probe)
-				if err != nil {
-					t.Fatal(err)
-				}
-				result, err := io.ReadAll(response.Body)
-				response.Body.Close()
+				response, result, err := post(fmt.Sprintf(`{"model":%q,"max_tokens":12,"messages":[{"role":"user","content":"Requesty provider rejection %s"}]}`, model, attempt.marker))
 				if err != nil || response.StatusCode != attempt.status {
 					t.Fatalf("one Requesty provider rejection blocked %s: %s got %d %s %v", model, attempt.marker, response.StatusCode, result, err)
 				}
