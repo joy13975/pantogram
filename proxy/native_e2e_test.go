@@ -278,8 +278,7 @@ export default createExtension(async () => ({
 	}
 
 	if !opencode && !codex {
-		for _, stream := range []bool{false, true} {
-			body := fmt.Sprintf(`{"model":"requesty-api/claude-sonnet-5-5","max_tokens":12,"stream":%t,"system":[{"type":"text","text":"Pantogram cache write regression","cache_control":{"type":"ephemeral","ttl":"1h"}}],"messages":[{"role":"user","content":"Reply OK"}]}`, stream)
+		post := func(body string) (*http.Response, []byte, error) {
 			probe, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/messages", port), strings.NewReader(body))
 			probe.Header.Set("Authorization", "Bearer fixture-local")
 			probe.Header.Set("Content-Type", "application/json")
@@ -290,8 +289,23 @@ export default createExtension(async () => ({
 			}
 			result, err := io.ReadAll(response.Body)
 			response.Body.Close()
+			return response, result, err
+		}
+		for _, stream := range []bool{false, true} {
+			response, result, err := post(fmt.Sprintf(`{"model":"requesty-api/claude-sonnet-5-5","max_tokens":12,"stream":%t,"system":[{"type":"text","text":"Pantogram cache write regression","cache_control":{"type":"ephemeral","ttl":"1h"}}],"messages":[{"role":"user","content":"Reply OK"}]}`, stream))
 			if err != nil || response.StatusCode != 200 || !bytes.Contains(result, []byte(`"cache_creation_input_tokens":4096`)) {
 				t.Fatalf("cache write was lost (stream=%t): %d %s %v", stream, response.StatusCode, result, err)
+			}
+		}
+		for _, model := range []string{"requesty-api/claude-sonnet-5-5", "requesty-api/policy/gemini-4-neon"} {
+			for _, attempt := range []struct {
+				marker string
+				status int
+			}{{"REJECT", 403}, {"ACCEPT", 200}} {
+				response, result, err := post(fmt.Sprintf(`{"model":%q,"max_tokens":12,"messages":[{"role":"user","content":"Requesty provider rejection %s"}]}`, model, attempt.marker))
+				if err != nil || response.StatusCode != attempt.status {
+					t.Fatalf("one Requesty provider rejection blocked %s: %s got %d %s %v", model, attempt.marker, response.StatusCode, result, err)
+				}
 			}
 		}
 	}
@@ -638,6 +652,9 @@ func (m vendorTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		payload := `{"id":"msg_probe","type":"message","role":"assistant","content":[{"type":"text","text":"BOUND_HISTORY_OK"}],"stop_reason":"end_turn","usage":{"input_tokens":5,"output_tokens":1}}`
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(payload))}, nil
+	}
+	if prefix == "requesty-api" && bytes.Contains(body, []byte("Requesty provider rejection REJECT")) {
+		return &http.Response{StatusCode: 403, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"origin":"provider","message":"Access requires an eligible paid billing account in a supported region, subject to our terms and policies."}}`))}, nil
 	}
 	if prefix == "requesty-api" && bytes.Contains(body, []byte("Pantogram cache write regression")) {
 		headers := http.Header{"Content-Type": []string{"application/json"}}
